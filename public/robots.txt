@@ -1,0 +1,12 @@
+# *
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+# Host
+Host: https://www.custompatchamerica.com
+
+# Sitemaps
+Sitemap: https://www.custompatchamerica.com/sitemap.xml
+Sitemap: https://www.custompatchamerica.com/blog-sitemap.xml

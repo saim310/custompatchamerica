@@ -23,11 +23,43 @@ async function postCollection() {
   await setup;
   return db.collection<PostDocument>("blog_posts");
 }
-export async function mongoListPosts(includeDrafts: boolean): Promise<BlogPost[]> {
+export async function mongoListPosts(
+  includeDrafts: boolean
+): Promise<BlogPost[]> {
   const collection = await postCollection();
-  const documents = await collection.find(includeDrafts ? {} : { status: "published" }, { projection: { _id: 0 } }).sort({ updatedAt: -1, slug: 1 }).toArray();
-  return documents.map(document => ({ slug: document.slug, title: document.title, category: document.category, image: document.image, excerpt: document.excerpt, service: document.service, sections: document.sections, status: document.status, updatedAt: document.updatedAt, revision: document.revision }));
+
+  const documents = await collection
+    .find(
+      includeDrafts ? {} : { status: "published" },
+      { projection: { _id: 0 } }
+    )
+    .sort({ updatedAt: -1, slug: 1 })
+    .toArray();
+
+  return documents.map(document => ({
+    slug: document.slug,
+    title: document.title,
+    category: document.category,
+    image: document.image,
+    excerpt: document.excerpt,
+    service: document.service,
+    sections: document.sections ?? [],
+    status: document.status,
+    updatedAt: document.updatedAt,
+    revision: document.revision,
+
+    seoTitle: document.seoTitle ?? document.title,
+    focusKeyword: document.focusKeyword ?? "",
+    metaDescription:
+      document.metaDescription ?? document.excerpt,
+    imageAlt: document.imageAlt ?? document.title,
+    author: document.author ?? "Admin",
+    tags: document.tags ?? [],
+    publishedAt: document.publishedAt ?? "",
+    content: document.content ?? "",
+  }));
 }
+
 export async function mongoSavePost(post: BlogPost, revision: unknown) {
   const collection = await postCollection();
   if (revision) {

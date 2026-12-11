@@ -10,21 +10,26 @@
     "typecheck": "tsc --noEmit",
     "test:blog": "node scripts/blog.test.mjs",
     "migrate:blog": "node scripts/migrate-blog-mongodb.mjs",
-    "test:blog:mongo": "node --env-file-if-exists=.env.local scripts/run-blog-mongo-test.mjs"
+    "test:blog:mongo": "node --env-file-if-exists=.env.local scripts/run-blog-mongo-test.mjs",
+    "postbuild": "next-sitemap --config next-sitemap.config.cjs"
   },
   "dependencies": {
     "framer-motion": "^14.1.0",
     "lucide-react": "^1.52.0",
     "mongodb": "^7.7.0",
     "next": "16.3.6",
+    "next-sitemap": "^4.2.3",
+    "quill": "^2.0.3",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "sanitize-html": "^2.18.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/sanitize-html": "^2.16.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.6",
     "tailwindcss": "^4",
