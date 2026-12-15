@@ -9,6 +9,9 @@ import Footer from "@/components/Footer";
 import { listPosts } from "@/lib/blog-store";
 
 import sanitizeHtml from "sanitize-html";
+import styles from "./article.module.css";
+import BlogTableOfContents from "./BlogTableOfContents";
+import { indexArticle } from "./indexArticle";
 
 export const dynamic = "force-dynamic";
 
@@ -193,7 +196,10 @@ export default async function BlogArticle({
   if (!post) notFound();
 
   const publishedDate = formatDate(post.publishedAt);
-  const content = post.content ? safeContent(post.content) : "";
+  const { content, headings } = indexArticle(
+    post.content ? safeContent(post.content) : "",
+    post.sections || []
+  );
   const canonical = `${BASE_URL}/blog/${encodeURIComponent(post.slug)}`;
 
   const structuredData = {
@@ -247,7 +253,7 @@ export default async function BlogArticle({
               {post.category}
             </p>
 
-            <h1 className="mt-4 text-[36px] font-extrabold leading-[1.15] tracking-tight text-[#0f2744] sm:text-[54px]">
+            <h1 className="mt-4 text-[clamp(2rem,4vw,3rem)] font-extrabold leading-[1.15] tracking-tight text-balance text-[#0f2744]">
               {post.title}
             </h1>
 
@@ -281,20 +287,22 @@ export default async function BlogArticle({
               />
             </div>
 
-            <div className="mx-auto max-w-[1000px]">
+            <div className={styles.layout}>
+              <BlogTableOfContents key={slug} headings={headings} />
+              <div id="article-body" className={styles.body}>
               {content ? (
                 <div
-                  className="cpa-article-content"
+                  className={styles.content}
                   dangerouslySetInnerHTML={{ __html: content }}
                 />
               ) : (
-                <div className="space-y-10">
+                <div className={styles.content}>
                   {(post.sections || []).map((section, index) => (
                     <section key={index}>
-                      <h2 className="text-3xl font-bold text-[#132a45]">
+                      <h2 id={headings[index].id} tabIndex={-1}>
                         {section.heading}
                       </h2>
-                      <p className="mt-4 whitespace-pre-wrap break-words text-[18px] leading-[1.9] text-[#496184]">
+                      <p className="whitespace-pre-wrap">
                         {section.text}
                       </p>
                     </section>
@@ -302,6 +310,10 @@ export default async function BlogArticle({
                 </div>
               )}
 
+              </div>
+            </div>
+
+            <div className={styles.after}>
               {!!post.tags?.length && (
                 <div className="mt-12 flex flex-wrap items-center gap-2 border-t border-[#dce8f6] pt-7">
                   <span className="mr-2 text-sm font-semibold text-[#132a45]">

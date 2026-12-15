@@ -35,6 +35,19 @@ export default function QuotePopup() {
     setMinimized(true);
   }, []);
 
+  const showQuote = useCallback(() => {
+    if (!dialog.current || dialog.current.open) return;
+    dialog.current.showModal();
+    shown.current = true;
+    setMinimized(false);
+  }, []);
+
+  useEffect(() => {
+    if (/^\/admin(\/|$)/.test(pathname)) return;
+    window.addEventListener("open-quote", showQuote);
+    return () => window.removeEventListener("open-quote", showQuote);
+  }, [pathname, showQuote]);
+
   useEffect(() => {
     const modal = dialog.current;
     if (!modal || /^\/admin(\/|$)/.test(pathname)) return;
@@ -42,6 +55,7 @@ export default function QuotePopup() {
     let timeout: number | undefined;
 
     function open() {
+      if (shown.current) return;
       if (document.visibilityState !== "visible" || document.querySelector("dialog[open]") ||
           document.activeElement?.closest("input, select, textarea, [contenteditable]")) {
         timeout = window.setTimeout(open, 500);
@@ -133,10 +147,7 @@ export default function QuotePopup() {
         type="button"
         aria-label="Get A Quote Now"
         aria-haspopup="dialog"
-        onClick={() => {
-          dialog.current?.showModal();
-          setMinimized(false);
-        }}
+        onClick={showQuote}
         className={`${minimized && !/^\/admin(\/|$)/.test(pathname) ? "" : "invisible"} fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(max(1rem,env(safe-area-inset-bottom))_+_4.25rem)] z-30 grid size-14 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0963d6]`}
       >
         <span className="absolute right-0 bottom-full mb-2 whitespace-nowrap rounded-lg bg-navy px-2.5 py-1.5 text-xs font-bold text-white shadow-md motion-safe:animate-pulse">
