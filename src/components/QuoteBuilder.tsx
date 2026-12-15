@@ -1,5 +1,6 @@
 "use client";
 
+import { useThankYou } from "@/lib/useThankYou";
 import { submitEnquiry } from "@/lib/attribution-client";
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
@@ -41,9 +42,10 @@ export default function QuoteBuilder() {
   const [patchType, setPatchType] = useState("Embroidered");
   const [quantity, setQuantity] = useState("100");
   const [filename, setFilename] = useState("");
-  const [pending, setPending] = useState(false);
+  const [sending, setPending] = useState(false);
+  const { redirecting, thankYou } = useThankYou();
+  const pending = sending || redirecting;
   const [notice, setNotice] = useState("");
-  const [success, setSuccess] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -53,7 +55,6 @@ export default function QuoteBuilder() {
     const configuration = ["unit", "width", "height", "shape", "backing", "border", "thread", ...(patchType === "Embroidered" ? ["coverage"] : [])].map((key) => `${key}: ${data.get(key) || "Not specified"}`).join("\n");
     data.set("message", `Patch specifications:\n${configuration}\n\nOrder comments:\n${data.get("comments") || "None"}`);
     data.set("source", "get-a-quote");
-    setSuccess(false);
     setNotice("");
     const validation = validateQuote(data);
     setErrors(validation.errors);
@@ -62,15 +63,15 @@ export default function QuoteBuilder() {
     try {
       const response = await submitEnquiry(data);
       const result = await response.json();
-      if (!response.ok) { setErrors(result.errors ?? {}); setNotice(result.error || "Your request could not be sent. Please try again."); }
-      else { setSuccess(true); setNotice(`${result.message} Reference: ${result.id}`); }
+      if (!response.ok || !result.id) { setErrors(result.errors ?? {}); setNotice(result.error || "Your request could not be sent. Please try again."); }
+      else thankYou(result.id);
     } catch { setNotice("We could not connect. Please check your connection and try again."); }
     finally { setPending(false); }
   }
 
   return <form onSubmit={submit} aria-label="Custom patch quote request" className="mx-auto max-w-[960px] rounded-2xl border border-[#e0e7f0] bg-white p-5 shadow-[0_12px_45px_#061b3d08] sm:p-9">
     <p className="mb-7 text-sm text-[#53647b]">Fields marked <span className="text-brand-red">*</span> are required. Not sure about a detail? Choose your preference and tell us in the comments.</p>
-    <fieldset disabled={pending || success} className="space-y-8 disabled:opacity-70">
+    <fieldset disabled={pending} className="space-y-8 disabled:opacity-70">
       <div onChange={(event) => { const target = event.target; if (target instanceof HTMLInputElement) setPatchType(target.value); }}><Choices name="patchType" title="Select patch type" required defaultValue="Embroidered" options={PATCH_TYPES.map((type) => image(type, `categories/${patchImages[type]}.png`))} /></div>
       {patchType === "Embroidered" && <Choices name="coverage" title="Select embroidery coverage" required defaultValue="100% embroidered" options={coverage} />}
       <fieldset className={`${section} grid gap-5 sm:grid-cols-3`}><legend className="mb-5 text-base font-semibold">Patch dimensions <span className="text-brand-red">*</span></legend>
@@ -100,7 +101,6 @@ export default function QuoteBuilder() {
       <div className="hidden" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
       <button type="submit" className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand-red px-7 py-3 font-semibold text-white hover:bg-[#c91a25] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-red sm:w-auto">{pending ? "Sending request..." : "Submit quote request"}<ArrowRight size={18} aria-hidden="true" /></button>
     </fieldset>
-    <div role="status" aria-live="polite" className={`mt-5 break-words text-sm leading-6 ${success ? "text-green-800" : "text-red-700"}`}><p>{notice}</p>{Object.keys(errors).length > 0 && <ul className="mt-2 list-inside list-disc">{Object.entries(errors).map(([key, error]) => <li key={key}>{error}</li>)}</ul>}</div>
-    {success && <button type="button" onClick={() => { setSuccess(false); setNotice(""); }} className="mt-4 min-h-11 text-sm font-semibold underline underline-offset-4">Edit and send another request</button>}
+    <div role="status" aria-live="polite" className="mt-5 break-words text-sm leading-6 text-red-700"><p>{notice}</p>{Object.keys(errors).length > 0 && <ul className="mt-2 list-inside list-disc">{Object.entries(errors).map(([key, error]) => <li key={key}>{error}</li>)}</ul>}</div>
   </form>;
 }

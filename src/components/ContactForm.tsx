@@ -1,5 +1,6 @@
 "use client";
 
+import { useThankYou } from "@/lib/useThankYou";
 import { submitEnquiry } from "@/lib/attribution-client";
 import { useState, type FormEvent } from "react";
 import { ArrowRight } from "lucide-react";
@@ -8,9 +9,10 @@ import { PATCH_TYPES, type QuoteErrors } from "@/lib/quote-validation";
 const field = "mt-2 w-full rounded-lg border border-[#d6e2ef] bg-white px-4 py-3 text-sm text-navy outline-none focus:border-[#0963d6] focus:ring-2 focus:ring-[#dceafb]";
 
 export default function ContactForm() {
-  const [pending, setPending] = useState(false);
+  const [sending, setPending] = useState(false);
+  const { redirecting, thankYou } = useThankYou();
+  const pending = sending || redirecting;
   const [notice, setNotice] = useState("");
-  const [success, setSuccess] = useState(false);
   const [errors, setErrors] = useState<QuoteErrors>({});
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -20,16 +22,14 @@ export default function ContactForm() {
     setPending(true);
     setNotice("");
     setErrors({});
-    setSuccess(false);
     try {
       const response = await submitEnquiry(new FormData(form));
       const result = await response.json();
-      if (!response.ok) {
+      if (!response.ok || !result.id) {
         setErrors(result.errors ?? {});
         setNotice(result.error || "Your request could not be sent. Please try again.");
       } else {
-        setSuccess(true);
-        setNotice(`${result.message} Reference: ${result.id}`);
+        thankYou(result.id);
         form.reset();
       }
     } catch {
@@ -56,7 +56,7 @@ export default function ContactForm() {
         <label className="text-sm font-medium sm:col-span-2">Your message<textarea name="message" rows={5} maxLength={4000} placeholder="Tell us about your design, size, deadline, or questions…" className={`${field} resize-y`} aria-invalid={!!errors.message} />{errors.message && <span className="text-xs text-red-700">{errors.message}</span>}</label>
         <button type="submit" className="flex items-center justify-center gap-3 rounded-lg bg-brand-red px-6 py-4 font-bold text-white hover:bg-[#d91825] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red disabled:opacity-60 sm:col-span-2">{pending ? "Sending…" : "Send request"}<ArrowRight size={19} aria-hidden="true" /></button>
       </fieldset>
-      <p role="status" aria-live="polite" className={`mt-4 break-words text-sm ${success ? "text-green-700" : "text-red-700"}`}>{notice}</p>
+      <p role="status" aria-live="polite" className="mt-4 break-words text-sm text-red-700">{notice}</p>
     </form>
   );
 }

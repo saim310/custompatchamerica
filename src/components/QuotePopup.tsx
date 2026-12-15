@@ -1,10 +1,11 @@
 "use client";
 
+import { useThankYou } from "@/lib/useThankYou";
 import { submitEnquiry } from "@/lib/attribution-client";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, CheckCircle2, Minus } from "lucide-react";
+import { ArrowRight, Minus } from "lucide-react";
 import { ARTWORK_ACCEPT, PATCH_BACKINGS, PATCH_TYPES, type QuoteErrors } from "@/lib/quote-validation";
 import logo from "../../public/images/Custom Patch America Eagle Logoo.png";
 import styles from "./QuotePopup.module.css";
@@ -19,10 +20,11 @@ export default function QuotePopup() {
   const minimization = useRef<Animation | null>(null);
   const shown = useRef(false);
   const [minimized, setMinimized] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [sending, setPending] = useState(false);
+  const { redirecting, thankYou } = useThankYou();
+  const pending = sending || redirecting;
   const [notice, setNotice] = useState("");
   const [errors, setErrors] = useState<QuoteErrors>({});
-  const [reference, setReference] = useState("");
 
   const minimizeImmediately = useCallback(() => {
     minimization.current?.cancel();
@@ -51,7 +53,7 @@ export default function QuotePopup() {
   useEffect(() => {
     const modal = dialog.current;
     if (!modal || /^\/admin(\/|$)/.test(pathname)) return;
-    if (shown.current) return () => { if (modal.open) minimizeImmediately(); };
+    if (shown.current || pathname === "/thank-you") return () => { if (modal.open) minimizeImmediately(); };
     let timeout: number | undefined;
 
     function open() {
@@ -112,19 +114,22 @@ export default function QuotePopup() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const body = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const body = new FormData(form);
     setPending(true);
     setNotice("");
     setErrors({});
     try {
       const response = await submitEnquiry(body);
       const result = await response.json();
-      if (!response.ok || typeof result.id !== "string") {
+      if (!response.ok || !result.id || typeof result.id !== "string") {
         setErrors(result.errors ?? {});
         setNotice(result.error || "Your quote request could not be sent. Please try again.");
         return;
       }
-      setReference(result.id);
+      form.reset();
+      minimizeImmediately();
+      thankYou(result.id);
     } catch {
       setNotice("We could not send your request. Check your connection and try again.");
     } finally {
@@ -173,62 +178,51 @@ export default function QuotePopup() {
             <Minus aria-hidden="true" size={21} />
           </button>
         </header>
-        {reference ? (
-          <div className="p-6 sm:p-7">
-            <div role="status">
-              <CheckCircle2 aria-hidden="true" className="text-green-700" />
-              <p className="mt-2 text-lg font-bold">Your quote request was sent.</p>
-              <p className="mt-1 break-words text-sm">Reference {reference}</p>
-            </div>
-            <button type="button" className={`${button} mt-5`} onClick={minimize}>Done</button>
-          </div>
-        ) : (
-          <form onSubmit={submit} aria-label="Patch quote request" className="p-5 sm:p-7">
-            <input type="hidden" name="source" value="quote-popup" />
-            <div hidden><input name="website" tabIndex={-1} autoComplete="off" /></div>
-            <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm font-medium">Name
-                <input name="name" autoComplete="name" required minLength={2} maxLength={100} className={field} {...fieldStatus("name")} />
-                {fieldError("name")}
-              </label>
-              <label className="text-sm font-medium">Phone number
-                <input name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={40} className={field} {...fieldStatus("phone")} />
-                {fieldError("phone")}
-              </label>
-              <label className="text-sm font-medium">Email
-                <input name="email" type="email" autoComplete="email" required maxLength={254} className={field} {...fieldStatus("email")} />
-                {fieldError("email")}
-              </label>
-              <label className="text-sm font-medium">Patch type
-                <select name="patchType" required defaultValue="" className={field} {...fieldStatus("patchType")}>
-                  <option value="" disabled>Select a patch type</option>
-                  {PATCH_TYPES.map((type) => <option key={type}>{type}</option>)}
-                </select>
-                {fieldError("patchType")}
-              </label>
-              <label className="text-sm font-medium">Patch quantity
-                <input name="quantity" type="number" required min={1} max={100000} step={1} className={field} {...fieldStatus("quantity")} />
-                {fieldError("quantity")}
-              </label>
-              <label className="text-sm font-medium">Backing option
-                <select name="backing" required defaultValue="" className={field} {...fieldStatus("backing")}>
-                  <option value="" disabled>Select a backing option</option>
-                  {PATCH_BACKINGS.map((backing) => <option key={backing}>{backing}</option>)}
-                </select>
-                {fieldError("backing")}
-              </label>
-              <label className="text-sm font-medium sm:col-span-2">Sample picture <span className="font-normal text-slate-600">(optional)</span>
-                <input name="artwork" type="file" accept={ARTWORK_ACCEPT} className={`${field} border-dashed file:mr-3 file:rounded-md file:border-0 file:bg-[#eaf2fc] file:px-2 file:py-1 file:text-sm file:font-semibold file:text-navy`} {...fieldStatus("artwork")} aria-describedby={errors.artwork ? "quote-popup-artwork-hint quote-popup-artwork-error" : "quote-popup-artwork-hint"} />
-                <span id="quote-popup-artwork-hint" className="mt-1 block text-xs text-slate-600">PNG, JPG, WebP or PDF up to 3 MB.</span>
-                {fieldError("artwork")}
-              </label>
-              <button type="submit" className={`${button} sm:col-span-2`}>
-                {pending ? "Sending…" : "Request My Quote"} <ArrowRight aria-hidden="true" size={18} />
-              </button>
-            </fieldset>
-            {notice && <p role="alert" className="mt-3 break-words text-sm text-red-700">{notice}</p>}
-          </form>
-        )}
+        <form onSubmit={submit} aria-label="Patch quote request" className="p-5 sm:p-7">
+          <input type="hidden" name="source" value="quote-popup" />
+          <div hidden><input name="website" tabIndex={-1} autoComplete="off" /></div>
+          <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-medium">Name
+              <input name="name" autoComplete="name" required minLength={2} maxLength={100} className={field} {...fieldStatus("name")} />
+              {fieldError("name")}
+            </label>
+            <label className="text-sm font-medium">Phone number
+              <input name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={40} className={field} {...fieldStatus("phone")} />
+              {fieldError("phone")}
+            </label>
+            <label className="text-sm font-medium">Email
+              <input name="email" type="email" autoComplete="email" required maxLength={254} className={field} {...fieldStatus("email")} />
+              {fieldError("email")}
+            </label>
+            <label className="text-sm font-medium">Patch type
+              <select name="patchType" required defaultValue="" className={field} {...fieldStatus("patchType")}>
+                <option value="" disabled>Select a patch type</option>
+                {PATCH_TYPES.map((type) => <option key={type}>{type}</option>)}
+              </select>
+              {fieldError("patchType")}
+            </label>
+            <label className="text-sm font-medium">Patch quantity
+              <input name="quantity" type="number" required min={1} max={100000} step={1} className={field} {...fieldStatus("quantity")} />
+              {fieldError("quantity")}
+            </label>
+            <label className="text-sm font-medium">Backing option
+              <select name="backing" required defaultValue="" className={field} {...fieldStatus("backing")}>
+                <option value="" disabled>Select a backing option</option>
+                {PATCH_BACKINGS.map((backing) => <option key={backing}>{backing}</option>)}
+              </select>
+              {fieldError("backing")}
+            </label>
+            <label className="text-sm font-medium sm:col-span-2">Sample picture <span className="font-normal text-slate-600">(optional)</span>
+              <input name="artwork" type="file" accept={ARTWORK_ACCEPT} className={`${field} border-dashed file:mr-3 file:rounded-md file:border-0 file:bg-[#eaf2fc] file:px-2 file:py-1 file:text-sm file:font-semibold file:text-navy`} {...fieldStatus("artwork")} aria-describedby={errors.artwork ? "quote-popup-artwork-hint quote-popup-artwork-error" : "quote-popup-artwork-hint"} />
+              <span id="quote-popup-artwork-hint" className="mt-1 block text-xs text-slate-600">PNG, JPG, WebP or PDF up to 3 MB.</span>
+              {fieldError("artwork")}
+            </label>
+            <button type="submit" className={`${button} sm:col-span-2`}>
+              {pending ? "Sending…" : "Request My Quote"} <ArrowRight aria-hidden="true" size={18} />
+            </button>
+          </fieldset>
+          {notice && <p role="alert" className="mt-3 break-words text-sm text-red-700">{notice}</p>}
+        </form>
       </dialog>
     </>
   );

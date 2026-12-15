@@ -1,11 +1,11 @@
 "use client";
 
+import { useThankYou } from "@/lib/useThankYou";
 import { submitEnquiry } from "@/lib/attribution-client";
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import { ArrowRight, Box, Check, ChevronDown, FileText, Layers, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { PATCH_TYPES } from "@/lib/quote-validation";
-import QuoteSuccessDialog from "@/components/QuoteSuccessDialog";
 
 const field = "w-full rounded-[9px] border border-[#d6e2ef] bg-white text-[14px] text-[#536b8b] outline-none placeholder:text-[#8192a9] focus:border-[#829fc8] focus:ring-2 focus:ring-[#dceafb]";
 const perks = [
@@ -27,9 +27,10 @@ function SelectField({ name, label, options, icon: Icon }: { name: string; label
 }
 
 export default function QuoteSection() {
-  const [pending, setPending] = useState(false);
+  const [sending, setPending] = useState(false);
+  const { redirecting, thankYou } = useThankYou();
+  const pending = sending || redirecting;
   const [notice, setNotice] = useState("");
-  const [successReference, setSuccessReference] = useState<string | null>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -41,8 +42,8 @@ export default function QuoteSection() {
     try {
       const response = await submitEnquiry(data);
       const result = await response.json();
-      if (!response.ok) setNotice(Object.values(result.errors ?? {}).join(" ") || result.error || "Please try again later.");
-      else { setSuccessReference(result.id); form.reset(); }
+      if (!response.ok || !result.id) setNotice(Object.values(result.errors ?? {}).join(" ") || result.error || "Please try again later.");
+      else { thankYou(result.id); form.reset(); }
     } catch { setNotice("We could not connect. Please check your connection and try again."); }
     finally { setPending(false); }
   }
@@ -78,6 +79,5 @@ export default function QuoteSection() {
         <p className="mt-4 text-center text-[13px] text-[#7187a5]">Free mockup&nbsp; • &nbsp;No obligation&nbsp; • &nbsp;Fast response</p>
       </form>
     </div>
-    {successReference !== null && <QuoteSuccessDialog reference={successReference} onClose={() => setSuccessReference(null)} />}
   </section>;
 }
